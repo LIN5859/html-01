@@ -1,239 +1,47 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>选项集</title>
-<style id="theme">
-*{box-sizing:border-box}
-body{margin:0;background:#f6f3ec;color:#233d36;font:16px/1.65 "Microsoft YaHei",sans-serif}
-main{width:min(680px,90%);margin:6vh auto}
-header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-h1{font: bold 32px "Songti SC",SimSun,serif;letter-spacing:.12em;user-select:none;margin:12px 0 24px}
-button,input,textarea{font:inherit;border:1px solid #c6d1c6;border-radius:10px;background:#fffefb;color:inherit;padding:10px 16px;max-width:100%}
-button{cursor:pointer;overflow-wrap:anywhere}
-button:hover{border-color:#326655}
-button.active,.primary{background:#234e41;color:white;border-color:#234e41}
-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:12px}
-article,form{background:#fffefb;border-radius:16px;padding:clamp(16px,4vw,30px);margin:22px 0;border:1px solid #e5e1d7}
-article{border-top:4px solid #bf9451}
-h2{margin:0;font-size:21px;overflow-wrap:anywhere}
-p{white-space:pre-wrap;overflow-wrap:anywhere}
-small,output{color:#536b60}
-footer{margin-top:20px}
-label,input,textarea{display:block;width:100%;margin:8px 0 16px}
-textarea{min-height:160px;resize:vertical}
-.danger{color:#a43126}
-[hidden]{display:none!important}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>首页 · CSDN 开发者站</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script defer src="js/main.js"></script>
 </head>
 <body>
-<main>
-<header><h1 id="heading">选项集</h1><button id="reset" hidden>重置进度</button></header>
-<div id="reader">
-<button id="back">返回编辑</button>
-<nav id="choices"></nav>
-<article id="result" hidden>
-<h2 id="caption"></h2>
-<p id="content"></p>
-<button id="copy">一键复制</button>
-</article>
-</div>
-<output id="status" aria-live="polite"></output>
-</main>
-<script id="data" type="application/json">{"editable":true,"items":[]}</script>
-<script id="viewer">
-const find = id => document.getElementById(id)
-const data = JSON.parse(find('data').textContent)
-const editable = data.editable
-const key = 'choices.v1.' + (editable ? 'editor' : data.id)
-let items = data.items
-let selected = null
-let storageError = false
-try {
-  const saved = JSON.parse(localStorage.getItem(key))
-  if(saved){
-    if(editable) items = saved.items
-    selected = saved.selected
-  }
-} catch { storageError = true }
-function notify(message){
-  find('status').textContent = storageError ? '浏览器限制了本地存储，请导出文件保留内容。' : message
-}
-function save(){
-  try {
-    localStorage.setItem(key,JSON.stringify(editable ? {items,selected} : {selected}))
-    storageError = false
-  } catch { storageError = true }
-  notify(editable ? '已自动保存到本机' : '')
-}
-function render(){
-  find('choices').replaceChildren()
-  const current = items.find(item => item.id === selected)
-  find('reset').hidden = find('result').hidden = !current
-  if(current){
-    find('caption').textContent = current.title
-    find('content').textContent = current.text
-  }
-  for(const item of items){
-    const button = document.createElement('button')
-    button.textContent = item.title
-    button.classList.toggle('active',item === current)
-    button.onclick = () => {
-      selected = item.id
-      save()
-      render()
-    }
-    find('choices').append(button)
-  }
-}
-find('reset').onclick = () => {
-  selected = null
-  save()
-  render()
-}
-find('copy').onclick = async () => {
-  const text = find('content').textContent
-  try {
-    await navigator.clipboard.writeText(text)
-    notify('已复制')
-  } catch {
-    const range = document.createRange()
-    range.selectNodeContents(find('content'))
-    const selection = window.getSelection()
-    selection.removeAllRanges()
-    selection.addRange(range)
-    notify(document.execCommand('copy') ? '已复制' : '文字已选中，请手动复制')
-  }
-}
-</script>
-<section id="editor" hidden>
-<form id="form">
-<label>按钮标题<input id="titleField" required placeholder="例如：打开信封"></label>
-<label>对应文本<textarea id="textField" required placeholder="输入点击后显示的文字"></textarea></label>
-<div class="row">
-<button class="primary" id="add">添加选项</button>
-<button type="button" id="cancel" hidden>取消修改</button>
-<button type="button" id="deleteItem" class="danger" hidden>删除选项</button>
-</div>
-</form>
-<nav id="list"></nav>
-<footer>
-<button id="preview">预览阅读</button>
-<button id="clear" class="danger">清空全部</button>
-<button id="share">分享成品</button>
-<button id="export" class="primary">导出只读 HTML</button>
-</footer>
-</section>
-<script id="author">
-const titleField = find('titleField')
-const textField = find('textField')
-let editing = null
-let clicks = 0
-let timer
-function edit(item = null){
-  editing = item
-  titleField.value = item?.title ?? ''
-  textField.value = item?.text ?? ''
-  find('add').textContent = item ? '保存修改' : '添加选项'
-  find('cancel').hidden = find('deleteItem').hidden = !item
-  find('list').replaceChildren()
-  for(const option of items){
-    const button = document.createElement('button')
-    button.textContent = option.title
-    button.classList.toggle('active',option === item)
-    button.onclick = () => edit(option)
-    find('list').append(button)
-  }
-  find('share').disabled = find('export').disabled = !items.length
-}
-function mode(open){
-  find('reader').hidden = open
-  find('editor').hidden = !open
-  find('heading').textContent = open ? '编辑选项' : '选项集'
-  render()
-  if(open){
-    find('reset').hidden = true
-    edit()
-  }
-}
-find('heading').onclick = () => {
-  clearTimeout(timer)
-  timer = setTimeout(() => clicks = 0,1500)
-  if(++clicks === 5){
-    clicks = 0
-    mode(find('editor').hidden)
-  }
-}
-find('back').onclick = () => mode(true)
-find('preview').onclick = () => mode(false)
-find('cancel').onclick = () => edit()
-find('form').onsubmit = event => {
-  event.preventDefault()
-  const title = titleField.value.trim()
-  const text = textField.value
-  if(!title || !text.trim()) return notify('请填写标题和文本')
-  if(editing) Object.assign(editing,{title,text})
-  else items.push({id:crypto.randomUUID(),title,text})
-  save()
-  edit()
-}
-find('deleteItem').onclick = () => {
-  if(!confirm('删除「'+editing.title+'」？')) return
-  items = items.filter(item => item !== editing)
-  if(selected === editing.id) selected = null
-  save()
-  edit()
-}
-find('clear').onclick = () => {
-  if(!confirm('清空所有选项和进度？此操作无法撤销。')) return
-  items = []
-  selected = null
-  save()
-  edit()
-}
-function createFile(){
-  const page = document.documentElement.cloneNode(true)
-  page.querySelector('#editor').remove()
-  page.querySelector('#back').remove()
-  page.querySelector('#author').remove()
-  page.querySelector('#data').textContent = JSON.stringify({items,id:crypto.randomUUID()}).replaceAll('<','\\u003c')
-  page.querySelector('#heading').textContent = '选项集'
-  page.querySelector('#reader').hidden = false
-  page.querySelector('#choices').replaceChildren()
-  page.querySelector('#result').hidden = true
-  page.querySelector('#caption').textContent = ''
-  page.querySelector('#content').textContent = ''
-  page.querySelector('#status').textContent = ''
-  page.querySelector('#reset').hidden = true
-  page.querySelector('#viewer').textContent += '\nrender()'
-  return new File(['<!doctype html>',page.outerHTML],'选项集-只读.html',{type:'text/html;charset=utf-8'})
-}
-function download(file){
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(file)
-  link.download = file.name
-  link.click()
-  find('status').textContent = '请在浏览器下载记录中找到「选项集-只读.html」，作为文件发送。'
-  setTimeout(() => URL.revokeObjectURL(link.href),30000)
-}
-find('export').onclick = () => download(createFile())
-find('share').onclick = async () => {
-  const file = createFile()
-  const options = {files:[file]}
-  try {
-    if(navigator.canShare?.(options)){
-      await navigator.share(options)
-      notify('已分享只读成品，可以继续编辑。')
-      return
-    }
-  } catch(error){
-    if(error.name === 'AbortError') return
-  }
-  download(file)
-}
-mode(true)
-notify('')
-</script>
+  <header>
+    <nav aria-label="主导航">
+      <a class="brand" href="index.html"><b>&lt;/&gt;</b>CSDN</a>
+      <a href="index.html" aria-current="page">首页</a><a href="blog.html">博客</a><a href="download.html">下载</a><a href="learn.html">学习</a><a href="community.html">社区</a>
+    </nav>
+  </header>
+  <main>
+    <section>
+      <h2>资讯头条 <span class="controls"><button aria-label="上一条">‹</button><button aria-label="下一条">›</button></span></h2>
+      <div class="grid stories">
+      <a class="story" href="https://docs.python.org/zh-cn/3/whatsnew/3.14.html" target="_blank" rel="noopener noreferrer"><img src="images/scene0.png" alt=""><strong>Python 3.14 带来了哪些新语法？</strong></a>
+      <a class="story" href="https://blog.vuejs.org/posts/vue-3-5" target="_blank" rel="noopener noreferrer"><img src="images/scene1.png" alt=""><strong>Vue 3.5 的响应式系统有哪些变化</strong></a>
+      <a class="story" href="https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-9.html" target="_blank" rel="noopener noreferrer"><img src="images/scene2.png" alt=""><strong>TypeScript 5.9 新增模块导入方式</strong></a>
+      </div>
+    </section>
+    <section>
+      <h2>开源项目</h2>
+      <div class="grid projects">
+      <a class="card" href="https://github.com/vuejs/core" target="_blank" rel="noopener noreferrer"><img src="images/icon0.png" alt=""><div><strong>Vue.js</strong><p>用组件搭建交互式网页</p></div></a>
+      <a class="card" href="https://github.com/fastapi/fastapi" target="_blank" rel="noopener noreferrer"><img src="images/icon1.png" alt=""><div><strong>FastAPI</strong><p>用 Python 编写 Web 接口</p></div></a>
+      <a class="card" href="https://github.com/gohugoio/hugo" target="_blank" rel="noopener noreferrer"><img src="images/icon2.png" alt=""><div><strong>Hugo</strong><p>将 Markdown 文档生成静态网站</p></div></a>
+      <a class="card" href="https://github.com/redis/redis" target="_blank" rel="noopener noreferrer"><img src="images/icon3.png" alt=""><div><strong>Redis</strong><p>为应用提供高速数据缓存</p></div></a>
+      </div>
+    </section>
+    <section>
+      <h2>精选播客</h2>
+      <div class="grid">
+      <a class="card" href="https://pan.icu/" target="_blank" rel="noopener noreferrer"><img src="images/icon10.png" alt=""><div><strong>内核恐慌</strong><p>从操作系统聊到互联网文化</p></div></a>
+      <a class="card" href="https://podcasts.apple.com/cn/podcast/id1098682510" target="_blank" rel="noopener noreferrer"><img src="images/icon11.png" alt=""><div><strong>代码时间</strong><p>跟着开发者讨论编程工具</p></div></a>
+      <a class="card" href="https://changelog.com/podcast" target="_blank" rel="noopener noreferrer"><img src="images/icon12.png" alt=""><div><strong>The Changelog</strong><p>听开源项目背后的故事</p></div></a>
+      </div>
+    </section>
+
+  </main>
+  <button id="top" hidden>↑ 返回顶部</button>
 </body>
 </html>
